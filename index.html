@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>School Finish Line</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: #121212;
+            color: #e0e0e0;
+            overflow: hidden; /* For confetti */
+        }
+        .container {
+            width: 90%;
+            max-width: 500px;
+            background: #1e1e1e;
+            padding: 2.5rem;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            text-align: center;
+            border: 1px solid #333;
+            position: relative;
+            z-index: 10;
+        }
+        .days-remaining { font-size: 5rem; font-weight: 900; color: #00e676; line-height: 1; margin: 10px 0; }
+        .label { font-size: 0.9rem; text-transform: uppercase; letter-spacing: 3px; color: #888; margin-bottom: 5px; }
+        
+        /* Progress Bar Styles */
+        .progress-container {
+            background: #333;
+            border-radius: 20px;
+            height: 25px;
+            width: 100%;
+            margin: 25px 0;
+            overflow: hidden;
+            position: relative;
+        }
+        .progress-fill {
+            background: linear-gradient(90deg, #00c853, #b2ff59);
+            height: 100%;
+            width: 0%;
+            transition: width 1s ease-in-out;
+        }
+        #percent-text {
+            position: absolute;
+            width: 100%;
+            text-align: center;
+            top: 4px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+
+        .daily-timer { font-family: 'Courier New', monospace; font-size: 1.8rem; color: #ffeb3b; margin: 15px 0; }
+        .status {font-size: 0.9rem; color: #bbb;}
+        .footer-note { font-size: 0.8rem; color: #666; margin-top: 20px; }
+
+        /* Test Button */
+       #test-btn {
+            background-color: #333;
+            color: #bbb;
+            border: 1px solid #444;
+            padding: 8px 16px;
+            border-radius: 8px;
+            margin-top: 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        #test-btn:hover { background-color: #444; color: white; }
+        
+    </style>
+</head>
+<body>
+
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<div class="container">
+    <div class="label">School Days Left</div>
+    <div id="days-count" class="days-remaining">--</div>
+
+    <div class="progress-container">
+        <div id="progress-bar" class="progress-fill"></div>
+        <div id="percent-text">0%</div>
+    </div>
+
+    <div class="label">Today's Remaining Time</div>
+    <div id="daily-timer" class="daily-timer">00:00:00</div>
+    
+    <div id="status" class="status">Calculating...</div>
+    
+   <div class="footer-note"> <!-- Excluded: Weekends, Mar 23, Apr 3, May 25 --> </div>
+    
+    <button id="test-btn">Test Celebration 🎉</button>
+   
+</div>
+
+<script>
+    const SEMESTER_START = new Date('2026-01-05T08:05:00'); // Typical start
+    const SEMESTER_END = new Date('2026-05-29T15:15:00');
+    const EXCLUSIONS = [
+        new Date(2026, 2, 23).toDateString(), // Mar 23
+        new Date(2026, 3, 3).toDateString(),  // Apr 3
+        new Date(2026, 4, 25).toDateString()  // May 25
+    ];
+
+    let hasCelebrated = false;
+
+    function isSchoolDay(date) {
+        const day = date.getDay();
+        return day !== 0 && day !== 6 && !EXCLUSIONS.includes(date.toDateString());
+    }
+
+    function triggerConfetti() {
+        const duration = 5 * 1000;
+        const animationEnd = Date.now() + duration;
+        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+        function randomInRange(min, max) {
+          return Math.random() * (max - min) + min;
+        }
+
+        const interval = setInterval(function() {
+          const timeLeft = animationEnd - Date.now();
+
+          if (timeLeft <= 0) {
+            return clearInterval(interval);
+          }
+
+          const particleCount = 50 * (timeLeft / duration);
+          // since particles fall down, start a bit higher than random
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+          confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+        }, 250);
+    }
+
+    function update() {
+        const now = new Date();
+        
+        // Check for THE END
+        if (now >= SEMESTER_END) {
+            document.getElementById('days-count').innerText = "0";
+            document.getElementById('days-count').style.color = "#FFD700"; // Gold
+            document.getElementById('progress-bar').style.width = "100%";
+            document.getElementById('percent-text').innerText = "SUMMER BREAK!";
+            document.getElementById('daily-timer').innerText = "☀️☀️☀️";
+            document.getElementById('status').innerText = "CONGRATULATIONS!";
+            
+            // Trigger confetti once when time is up
+            if (!hasCelebrated) {
+                triggerConfetti();
+                hasCelebrated = true;
+            }
+            return; // Stop further counting
+        }
+
+        // 1. Calculate Total School Days in Semester (for progress bar)
+        let totalSchoolDays = 0;
+        let d = new Date(SEMESTER_START);
+        while (d <= SEMESTER_END) {
+            if (isSchoolDay(d)) totalSchoolDays++;
+            d.setDate(d.getDate() + 1);
+        }
+
+        // 2. Calculate Remaining School Days
+        let remainingDays = 0;
+        let checkDate = new Date(now);
+        
+        // If after 3:15 PM, start counting from tomorrow
+        const schoolEndToday = new Date(now);
+        schoolEndToday.setHours(15, 15, 0, 0);
+        if (now > schoolEndToday) checkDate.setDate(checkDate.getDate() + 1);
+
+        while (checkDate <= SEMESTER_END) {
+            if (isSchoolDay(checkDate)) remainingDays++;
+            checkDate.setDate(checkDate.getDate() + 1);
+        }
+        document.getElementById('days-count').innerText = remainingDays;
+
+        // 3. Update Progress Bar
+        const completedDays = totalSchoolDays - remainingDays;
+        const percent = Math.min(100, Math.max(0, (completedDays / totalSchoolDays) * 100));
+        document.getElementById('progress-bar').style.width = percent + "%";
+        document.getElementById('percent-text').innerText = percent.toFixed(1) + "% COMPLETE";
+
+        // 4. Daily Timer (8:05 AM to 3:15 PM)
+        const schoolStart = new Date(now).setHours(8, 5, 0, 0);
+        const schoolEnd = new Date(now).setHours(15, 15, 0, 0);
+        const timerEl = document.getElementById('daily-timer');
+        const statusEl = document.getElementById('status');
+
+        if (now < schoolStart) {
+            statusEl.innerText = "Waiting for school to start...";
+            countdown(schoolStart - now);
+        } else if (now >= schoolStart && now <= schoolEnd) {
+            statusEl.innerText = "School is in session!";
+            countdown(schoolEnd - now);
+        } else {
+            statusEl.innerText = "School day is over. Rest up!";
+            timerEl.innerText = "00:00:00";
+        }
+    }
+
+    function countdown(ms) {
+        const h = Math.floor(ms / 3600000).toString().padStart(2, '0');
+        const m = Math.floor((ms % 3600000) / 60000).toString().padStart(2, '0');
+        const s = Math.floor((ms % 60000) / 1000).toString().padStart(2, '0');
+        document.getElementById('daily-timer').innerText = `${h}:${m}:${s}`;
+    }
+
+    // Connect the test button
+    document.getElementById('test-btn').addEventListener('click', triggerConfetti);
+
+    setInterval(update, 1000);
+    update();
+</script>
+
+</body>
+</html> 
